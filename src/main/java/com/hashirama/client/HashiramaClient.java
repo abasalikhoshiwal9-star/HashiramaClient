@@ -103,7 +103,7 @@ public class HashiramaClient implements ClientModInitializer {
 
         Minecraft client = Minecraft.getInstance();
 
-        if (client.player == null || client.options.hideGui) return;
+        if (client.player == null) return;
         if (!modules.getOrDefault("HUD Enabled", true)) return;
 
         int y = 10;
