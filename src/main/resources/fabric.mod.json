@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "hashiramaclient",
+  "version": "1.0.0",
+  "name": "HashiramaClient",
+  "description": "Hashirama Minecraft Fabric Client",
+  "authors": ["Hashirama"],
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.hashirama.client.HashiramaClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "*",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
