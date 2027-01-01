@@ -2,6 +2,8 @@ package com.hashirama.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
@@ -13,6 +15,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Items;
 
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -22,6 +25,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Properties;
 
+@Environment(EnvType.CLIENT)
 public class HashiramaClient implements ClientModInitializer {
 
     private static KeyMapping openGui;
@@ -29,43 +33,62 @@ public class HashiramaClient implements ClientModInitializer {
     private static final Map<String, Boolean> modules =
             new LinkedHashMap<>();
 
+    private static final Map<String, String[]> categoryModules =
+            new LinkedHashMap<>();
+
     private static final String[] categories = {
             "Combat", "Crystal", "Anchor",
             "Player", "Render", "Settings"
     };
 
-    private static final Map<String, String[]> categoryModules =
-            new LinkedHashMap<>();
+    private static final String[] combat = {
+            "Totem Counter", "Armor Status"
+    };
+
+    private static final String[] crystal = {
+            "Crystal Counter"
+    };
+
+    private static final String[] anchor = {
+            "Anchor Counter"
+    };
+
+    private static final String[] player = {
+            "Coordinates", "Keystrokes"
+    };
+
+    private static final String[] render = {
+            "FPS"
+    };
+
+    private static final String[] settings = {
+            "HUD Enabled"
+    };
 
     private static final Path CONFIG =
             FabricLoader.getInstance().getConfigDir()
                     .resolve("hashirama-client.properties");
 
-    private static final String[] playerModules = {
-            "Coordinates", "Armor Status", "Keystrokes"
-    };
-
-    private static final String[] renderModules = {
-            "FPS"
-    };
-
-    private static final String[] settingsModules = {
-            "HUD Enabled"
-    };
-
     private static void setupModules() {
-        categoryModules.put("Player", playerModules);
-        categoryModules.put("Render", renderModules);
-        categoryModules.put("Settings", settingsModules);
+        categoryModules.put("Combat", combat);
+        categoryModules.put("Crystal", crystal);
+        categoryModules.put("Anchor", anchor);
+        categoryModules.put("Player", player);
+        categoryModules.put("Render", render);
+        categoryModules.put("Settings", settings);
 
-        for (String name : playerModules) modules.put(name, false);
-        for (String name : renderModules) modules.put(name, true);
-        for (String name : settingsModules) modules.put(name, true);
+        for (String[] list : categoryModules.values()) {
+            for (String name : list) {
+                modules.put(name, false);
+            }
+        }
+
+        modules.put("FPS", true);
+        modules.put("HUD Enabled", true);
     }
 
     @Override
     public void onInitializeClient() {
-
         setupModules();
         loadSettings();
 
@@ -78,7 +101,7 @@ public class HashiramaClient implements ClientModInitializer {
 
         openGui = KeyMappingHelper.registerKeyMapping(
                 new KeyMapping(
-                        "key.hashiram.open",
+                        "key.hashirama.open",
                         InputConstants.Type.KEYBOARD,
                         InputConstants.KEY_G,
                         keyCategory
@@ -99,8 +122,17 @@ public class HashiramaClient implements ClientModInitializer {
         );
     }
 
-    private static void drawHud(GuiGraphicsExtractor graphics) {
+    private static void drawLine(
+            GuiGraphicsExtractor graphics,
+            Minecraft client,
+            String message,
+            int y,
+            int color
+    ) {
+        graphics.text(client.font, message, 10, y, color);
+    }
 
+    private static void drawHud(GuiGraphicsExtractor graphics) {
         Minecraft client = Minecraft.getInstance();
 
         if (client.player == null) return;
@@ -109,12 +141,10 @@ public class HashiramaClient implements ClientModInitializer {
         int y = 10;
 
         if (modules.getOrDefault("FPS", false)) {
-            graphics.text(
-                    client.font,
+            drawLine(graphics, client,
                     "FPS: " + client.getFps(),
-                    10, y, 0xFFFF5555
-            );
-            y += 12;
+                    y, 0xFFFF5555);
+            y += 13;
         }
 
         if (modules.getOrDefault("Coordinates", false)) {
@@ -125,20 +155,46 @@ public class HashiramaClient implements ClientModInitializer {
                     client.player.getZ()
             );
 
-            graphics.text(
-                    client.font, coords,
-                    10, y, 0xFFFFFFFF
-            );
-            y += 12;
+            drawLine(graphics, client, coords,
+                    y, 0xFFFFFFFF);
+            y += 13;
+        }
+
+        if (modules.getOrDefault("Totem Counter", false)) {
+            int count = client.player.getInventory()
+                    .countItem(Items.TOTEM_OF_UNDYING);
+
+            drawLine(graphics, client,
+                    "Totems: " + count,
+                    y, 0xFFFFFF55);
+            y += 13;
+        }
+
+        if (modules.getOrDefault("Crystal Counter", false)) {
+            int count = client.player.getInventory()
+                    .countItem(Items.END_CRYSTAL);
+
+            drawLine(graphics, client,
+                    "Crystals: " + count,
+                    y, 0xFFFF55FF);
+            y += 13;
+        }
+
+        if (modules.getOrDefault("Anchor Counter", false)) {
+            int count = client.player.getInventory()
+                    .countItem(Items.RESPAWN_ANCHOR);
+
+            drawLine(graphics, client,
+                    "Anchors: " + count,
+                    y, 0xFF55FFFF);
+            y += 13;
         }
 
         if (modules.getOrDefault("Armor Status", false)) {
-            graphics.text(
-                    client.font,
+            drawLine(graphics, client,
                     "Armor: " + client.player.getArmorValue(),
-                    10, y, 0xFF55FFFF
-            );
-            y += 12;
+                    y, 0xFF55FF55);
+            y += 13;
         }
 
         if (modules.getOrDefault("Keystrokes", false)) {
@@ -148,10 +204,8 @@ public class HashiramaClient implements ClientModInitializer {
                     (client.options.keyDown.isDown() ? "[S]" : " S ") +
                     (client.options.keyRight.isDown() ? "[D]" : " D ");
 
-            graphics.text(
-                    client.font, keys,
-                    10, y, 0xFFFFFFFF
-            );
+            drawLine(graphics, client, keys,
+                    y, 0xFFFFFFFF);
         }
     }
 
@@ -168,8 +222,9 @@ public class HashiramaClient implements ClientModInitializer {
         try {
             Files.createDirectories(CONFIG.getParent());
 
-            try (OutputStream output = Files.newOutputStream(CONFIG)) {
-                properties.store(output, "Hashirama Client Settings");
+            try (OutputStream output =
+                         Files.newOutputStream(CONFIG)) {
+                properties.store(output, "Hashirama Client");
             }
         } catch (Exception exception) {
             exception.printStackTrace();
@@ -188,7 +243,10 @@ public class HashiramaClient implements ClientModInitializer {
                 String value = properties.getProperty(name);
 
                 if (value != null) {
-                    modules.put(name, Boolean.parseBoolean(value));
+                    modules.put(
+                            name,
+                            Boolean.parseBoolean(value)
+                    );
                 }
             }
         } catch (Exception exception) {
@@ -206,12 +264,10 @@ public class HashiramaClient implements ClientModInitializer {
 
         @Override
         protected void init() {
-
             int left = width / 2 - 165;
             int top = height / 2 - 115;
 
             for (int i = 0; i < categories.length; i++) {
-
                 String selected = categories[i];
 
                 addRenderableWidget(
@@ -237,9 +293,7 @@ public class HashiramaClient implements ClientModInitializer {
                     categoryModules.get(category);
 
             if (selectedModules != null) {
-
                 for (int i = 0; i < selectedModules.length; i++) {
-
                     String name = selectedModules[i];
 
                     addRenderableWidget(
@@ -248,15 +302,19 @@ public class HashiramaClient implements ClientModInitializer {
                                     button -> {
                                         modules.put(
                                                 name,
-                                                !modules.getOrDefault(name, false)
+                                                !modules.getOrDefault(
+                                                        name, false
+                                                )
                                         );
 
                                         saveSettings();
-                                        button.setMessage(getModuleText(name));
+                                        button.setMessage(
+                                                getModuleText(name)
+                                        );
                                     }
                             ).bounds(
                                     left + 120,
-                                    top + 45 + i * 34,
+                                    top + 65 + i * 35,
                                     195, 27
                             ).build()
                     );
@@ -269,7 +327,7 @@ public class HashiramaClient implements ClientModInitializer {
                             button -> saveSettings()
                     ).bounds(
                             left + 120,
-                            top + 145,
+                            top + 170,
                             95, 24
                     ).build()
             );
@@ -280,14 +338,15 @@ public class HashiramaClient implements ClientModInitializer {
                             button -> onClose()
                     ).bounds(
                             left + 225,
-                            top + 145,
+                            top + 170,
                             90, 24
                     ).build()
             );
         }
 
         private Component getModuleText(String name) {
-            boolean enabled = modules.getOrDefault(name, false);
+            boolean enabled =
+                    modules.getOrDefault(name, false);
 
             return Component.literal(
                     name + " : " + (enabled ? "ON" : "OFF")
@@ -301,7 +360,6 @@ public class HashiramaClient implements ClientModInitializer {
                 int mouseY,
                 float delta
         ) {
-
             int x = width / 2 - 165;
             int y = height / 2 - 115;
 
@@ -327,22 +385,9 @@ public class HashiramaClient implements ClientModInitializer {
                     font,
                     category,
                     x + 125,
-                    y + 35,
+                    y + 40,
                     0xFFFF4444
             );
-
-            if (category.equals("Combat")
-                    || category.equals("Crystal")
-                    || category.equals("Anchor")) {
-
-                graphics.text(
-                        font,
-                        "No working modules in this category yet.",
-                        x + 120,
-                        y + 65,
-                        0xFFFFAAAA
-                );
-            }
 
             super.extractRenderState(
                     graphics, mouseX, mouseY, delta
